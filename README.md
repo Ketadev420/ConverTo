@@ -20,3 +20,6 @@ Installation :
 	cd converto
 	make
 	sudo make install
+Désinstallation : 
+
+	sudo make uninstall converto
