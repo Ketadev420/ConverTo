@@ -12,3 +12,11 @@ Usage : converto [-o|-k|-m|-g|-t] NOMBRE ...
 	  -h, --help   affiche cette aide
 	  
 Exemple : converto 2048 -o 2472858645 -t 1
+
+Installation : 
+
+	sudo apt install git build-essential
+	git clone https://github.com/TON_PSEUDO/converto.git
+	cd converto
+	make
+	sudo make install
