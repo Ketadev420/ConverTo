@@ -16,7 +16,7 @@ Exemple : converto 2048 -o 2472858645 -t 1
 Installation : 
 
 	sudo apt install git build-essential
-	git clone https://github.com/TON_PSEUDO/converto.git
+	git clone https://github.com/Ketadev420/converto.git
 	cd converto
 	make
 	sudo make install
