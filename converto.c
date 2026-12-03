@@ -66,10 +66,28 @@ static int	lire_nombre(const char *s, double *nombre)
 	return (chiffres == 0);
 }
 
+/* Nombre de decimales a afficher : 3 au minimum, plus si le resultat */
+/* est petit, pour toujours voir au moins 3 chiffres significatifs */
+static int	decimales(double valeur)
+{
+	int	dec;
+
+	dec = 3;
+	if (valeur == 0.0)
+		return (dec);
+	while (valeur < 0.1 && dec < 15)
+	{
+		valeur = valeur * 10.0;
+		dec++;
+	}
+	return (dec);
+}
+
 /* Convertit un nombre ; renvoie 0 si tout va bien, 1 en cas d'erreur */
 static int	convertir(const char *arg, const t_unite *unite)
 {
 	double	nombre;
+	double	resultat;
 
 	if (lire_nombre(arg, &nombre) != 0)
 	{
@@ -85,8 +103,9 @@ static int	convertir(const char *arg, const t_unite *unite)
 		fprintf(stderr, "(15 chiffres maximum)\n");
 		return (1);
 	}
-	printf("%12s %-2s  ->  %.3f Go\n", arg, unite->nom,
-		nombre * unite->facteur / GO);
+	resultat = nombre * unite->facteur / GO;
+	printf("%12s %-2s  ->  %.*f Go\n", arg, unite->nom,
+		decimales(resultat), resultat);
 	return (0);
 }
 
