@@ -47,7 +47,7 @@ static void	afficher_aide(void)
 	printf("  -g   en Go\n");
 	printf("  -t   en To\n");
 	printf("  -h, --help   affiche cette aide\n\n");
-	printf("Exemple : converto 2048 -o 2472858645 -t 1\n");
+	printf("Exemple : converto 2048 \n	converto -o 2472858645\n converto -t 1 -m 2048 433017\n");
 }
 
 int	main(int argc, char **argv)
