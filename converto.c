@@ -101,6 +101,7 @@ static void	afficher_aide(void)
 	printf("  -g   en Go\n");
 	printf("  -t   en To\n");
 	printf("  -h, --help   affiche cette aide\n\n");
+	printf("Nombres : chiffres avec un point ou une virgule (1.5 ou 1,5)\n");
 	printf("Exemple : converto 2048 \n	  converto -o 2472858645\n 	  converto -t 1 -m 2048 433017\n");
 }
 
