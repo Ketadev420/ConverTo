@@ -1,38 +1,92 @@
-#include <math.h>
 #include <stdio.h>
-#include <stdlib.h>
 #include <string.h>
 
-/* Combien d'octets vaut l'option (-1 = ce n'est pas une option d'unite) */
-static double	facteur(const char *option)
+#define GO 1073741824.0
+#define MAX_NOMBRE 1000000000000000.0
+
+typedef struct s_unite
 {
-	if (strcmp(option, "-o") == 0)
-		return (1.0);
-	if (strcmp(option, "-k") == 0)
-		return (1024.0);
-	if (strcmp(option, "-m") == 0)
-		return (1024.0 * 1024.0);
-	if (strcmp(option, "-g") == 0)
-		return (1024.0 * 1024.0 * 1024.0);
-	if (strcmp(option, "-t") == 0)
-		return (1024.0 * 1024.0 * 1024.0 * 1024.0);
-	return (-1.0);
+	const char	*option;
+	const char	*nom;
+	double		facteur;
+}	t_unite;
+
+/* Cherche l'unite d'une option ("-m" -> Mo) ; NULL si l'option est inconnue */
+static const t_unite	*trouver_unite(const char *option)
+{
+	static const t_unite	unites[] = {
+	{"-o", "o", 1.0},
+	{"-k", "Ko", 1024.0},
+	{"-m", "Mo", 1024.0 * 1024.0},
+	{"-g", "Go", GO},
+	{"-t", "To", GO * 1024.0},
+	{NULL, NULL, 0.0}
+	};
+	int						i;
+
+	i = 0;
+	while (unites[i].option != NULL)
+	{
+		if (strcmp(option, unites[i].option) == 0)
+			return (&unites[i]);
+		i++;
+	}
+	return (NULL);
+}
+
+/* Lit un nombre sans signe : chiffres avec au plus un '.' ou une ',' */
+/* Renvoie 0 si le texte est valide (le nombre est ecrit dans *nombre) */
+static int	lire_nombre(const char *s, double *nombre)
+{
+	double	echelle;
+	int		chiffres;
+
+	*nombre = 0.0;
+	echelle = 0.0;
+	chiffres = 0;
+	while (*s != '\0')
+	{
+		if (*s >= '0' && *s <= '9')
+		{
+			chiffres++;
+			if (echelle == 0.0)
+				*nombre = *nombre * 10.0 + (*s - '0');
+			else
+			{
+				*nombre += (*s - '0') / echelle;
+				echelle *= 10.0;
+			}
+		}
+		else if ((*s == '.' || *s == ',') && echelle == 0.0)
+			echelle = 10.0;
+		else
+			return (1);
+		s++;
+	}
+	return (chiffres == 0);
 }
 
 /* Convertit un nombre ; renvoie 0 si tout va bien, 1 en cas d'erreur */
-static int	convertir(const char *arg, double mult)
+static int	convertir(const char *arg, const t_unite *unite)
 {
-	char	*fin;
 	double	nombre;
 
-	nombre = strtod(arg, &fin);
-	if (fin == arg || *fin != '\0' || !isfinite(nombre) || nombre < 0)
+	if (lire_nombre(arg, &nombre) != 0)
 	{
-		fprintf(stderr, "converto: valeur invalide : '%s'\n", arg);
+		if (arg[0] == '-')
+			fprintf(stderr, "converto: option inconnue : '%s'\n", arg);
+		else
+			fprintf(stderr, "converto: valeur invalide : '%s'\n", arg);
 		return (1);
 	}
-	printf("%12s  ->  %.3f Go\n", arg,
-		nombre * mult / (1024.0 * 1024.0 * 1024.0));
+	if (nombre >= MAX_NOMBRE)
+	{
+		fprintf(stderr, "converto: nombre trop grand : '%s' ", arg);
+		fprintf(stderr, "(15 chiffres maximum)\n");
+		return (1);
+	}
+	printf("%12s %-2s  ->  %.3f Go\n", arg, unite->nom,
+		nombre * unite->facteur / GO);
 	return (0);
 }
 
@@ -52,30 +106,41 @@ static void	afficher_aide(void)
 
 int	main(int argc, char **argv)
 {
-	int		i;
-	int		erreur;
-	double	mult;
+	int				i;
+	int				erreur;
+	int				nb;
+	const t_unite	*unite;
 
 	if (argc < 2)
 	{
 		fprintf(stderr, "Aide : converto -h\n");
 		return (1);
 	}
-	if (strcmp(argv[1], "-h") == 0 || strcmp(argv[1], "--help") == 0)
-	{
-		afficher_aide();
-		return (0);
-	}
 	i = 1;
 	erreur = 0;
-	mult = 1024.0 * 1024.0;
+	nb = 0;
+	unite = trouver_unite("-m");
 	while (i < argc)
 	{
-		if (facteur(argv[i]) > 0)
-			mult = facteur(argv[i]);
-		else if (convertir(argv[i], mult) != 0)
-			erreur = 1;
+		if (strcmp(argv[i], "-h") == 0 || strcmp(argv[i], "--help") == 0)
+		{
+			afficher_aide();
+			return (0);
+		}
+		if (trouver_unite(argv[i]) != NULL)
+			unite = trouver_unite(argv[i]);
+		else
+		{
+			nb++;
+			if (convertir(argv[i], unite) != 0)
+				erreur = 1;
+		}
 		i++;
+	}
+	if (nb == 0)
+	{
+		fprintf(stderr, "converto: aucun nombre a convertir\n");
+		return (1);
 	}
 	return (erreur);
 }
