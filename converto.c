@@ -62,18 +62,10 @@ static int	lire_sortie(char **argv, int *fin, const t_unite **sortie)
 	if (i == *fin)
 		return (0);
 	if (i != *fin - 2)
-	{
-		fprintf(stderr, "converto: -to s'ecrit a la fin : -to UNITE\n");
 		return (1);
-	}
 	*sortie = unite_sortie(argv[i + 1]);
 	if (*sortie == NULL)
-	{
-		fprintf(stderr, "converto: unite de sortie inconnue : '%s' ",
-			argv[i + 1]);
-		fprintf(stderr, "(o, k, m, g, t, ki, mi, gi ou ti)\n");
 		return (1);
-	}
 	*fin = i;
 	return (0);
 }
@@ -127,31 +119,62 @@ static int	decimales(double valeur)
 	return (dec);
 }
 
-/* Convertit un nombre ; renvoie 0 si tout va bien, 1 en cas d'erreur */
-static int	convertir(const char *arg, const t_unite *entree,
+/* Verifie qu'un argument est un nombre acceptable, sans rien convertir */
+/* Renvoie 0 si ok, 1 si erreur de syntaxe, 2 si le nombre est trop grand */
+static int	verifier_nombre(const char *arg, const t_unite *entree)
+{
+	double	nombre;
+
+	if (entree == NULL || lire_nombre(arg, &nombre) != 0)
+		return (1);
+	if (nombre >= MAX_NOMBRE)
+		return (2);
+	return (0);
+}
+
+/* 1er passage : verifie toute la commande avant la moindre conversion */
+/* Chaque unite doit etre suivie d'au moins un nombre */
+/* Renvoie 0, 1 ou 2 comme verifier_nombre */
+static int	verifier_commande(char **argv, int fin)
+{
+	const t_unite	*unite;
+	int				i;
+	int				code;
+
+	if (fin < 2)
+		return (1);
+	unite = NULL;
+	i = 1;
+	while (i < fin)
+	{
+		if (trouver_unite(argv[i]) != NULL)
+		{
+			unite = trouver_unite(argv[i]);
+			if (i + 1 == fin || trouver_unite(argv[i + 1]) != NULL)
+				return (1);
+		}
+		else
+		{
+			code = verifier_nombre(argv[i], unite);
+			if (code != 0)
+				return (code);
+		}
+		i++;
+	}
+	return (0);
+}
+
+/* 2e passage : convertit un nombre deja verifie */
+static void	convertir(const char *arg, const t_unite *entree,
 		const t_unite *sortie)
 {
 	double	nombre;
 	double	resultat;
 
-	if (lire_nombre(arg, &nombre) != 0)
-	{
-		if (arg[0] == '-')
-			fprintf(stderr, "converto: option inconnue : '%s'\n", arg);
-		else
-			fprintf(stderr, "converto: valeur invalide : '%s'\n", arg);
-		return (1);
-	}
-	if (nombre >= MAX_NOMBRE)
-	{
-		fprintf(stderr, "converto: nombre trop grand : '%s' ", arg);
-		fprintf(stderr, "(15 chiffres maximum)\n");
-		return (1);
-	}
+	lire_nombre(arg, &nombre);
 	resultat = nombre * entree->facteur / sortie->facteur;
 	printf("%12s %-3s  ->  %.*f %s\n", arg, entree->nom,
 		decimales(resultat), resultat, sortie->nom);
-	return (0);
 }
 
 /* Affiche le mode d'emploi */
@@ -165,17 +188,45 @@ static void	afficher_aide(void)
 	printf("  -ki -mi -gi -ti     Kio Mio Gio Tio (base 1024)\n\n");
 	printf("  -to SORTIE   unite du resultat, a la fin :\n");
 	printf("               o, k, m, g, t, ki, mi, gi ou ti\n");
-	printf("  -h, --help   affiche cette aide\n\n");
+	printf("  -h, --help   affiche cette aide (seul)\n\n");
 	printf("Nombres : chiffres avec un point ou une virgule (1.5 ou 1,5)\n");
 	printf("Exemple : converto -o 265465218968 -to gi\n");
+}
+
+/* Affiche la cause de l'erreur puis un rappel court ; renvoie toujours 1 */
+static int	signaler_erreur(int code)
+{
+	if (code == 2)
+		fprintf(stderr, "converto: nombre trop grand (15 chiffres maximum)");
+	else
+		fprintf(stderr, "converto: erreur de syntaxe");
+	fprintf(stderr, "\n\n");
+	fprintf(stderr, "  -h, --help   affiche l'aide\n\n");
+	fprintf(stderr, "Usage : converto UNITE NOMBRE ... [-to SORTIE]\n");
+	fprintf(stderr, "Exemple : converto -o 265465218968 -to gi\n");
+	return (1);
+}
+
+/* Vrai (1) si -h ou --help est present quelque part dans la commande */
+static int	demande_aide(int argc, char **argv)
+{
+	int	i;
+
+	i = 1;
+	while (i < argc)
+	{
+		if (strcmp(argv[i], "-h") == 0 || strcmp(argv[i], "--help") == 0)
+			return (1);
+		i++;
+	}
+	return (0);
 }
 
 int	main(int argc, char **argv)
 {
 	int				i;
 	int				fin;
-	int				erreur;
-	int				nb;
+	int				code;
 	const t_unite	*unite;
 	const t_unite	*sortie;
 
@@ -184,42 +235,29 @@ int	main(int argc, char **argv)
 		fprintf(stderr, "Aide : converto -h\n");
 		return (1);
 	}
+	if (demande_aide(argc, argv))
+	{
+		if (argc > 2)
+			return (signaler_erreur(1));
+		afficher_aide();
+		return (0);
+	}
 	fin = argc;
 	sortie = trouver_unite("-g");
 	if (lire_sortie(argv, &fin, &sortie) != 0)
-		return (1);
-	i = 1;
-	erreur = 0;
-	nb = 0;
+		return (signaler_erreur(1));
+	code = verifier_commande(argv, fin);
+	if (code != 0)
+		return (signaler_erreur(code));
 	unite = NULL;
+	i = 1;
 	while (i < fin)
 	{
-		if (strcmp(argv[i], "-h") == 0 || strcmp(argv[i], "--help") == 0)
-		{
-			afficher_aide();
-			return (0);
-		}
 		if (trouver_unite(argv[i]) != NULL)
 			unite = trouver_unite(argv[i]);
 		else
-		{
-			if (unite == NULL && argv[i][0] != '-')
-			{
-				fprintf(stderr, "converto: unite manquante avant '%s' ",
-					argv[i]);
-				fprintf(stderr, "(aide : converto -h)\n");
-				return (1);
-			}
-			nb++;
-			if (convertir(argv[i], unite, sortie) != 0)
-				erreur = 1;
-		}
+			convertir(argv[i], unite, sortie);
 		i++;
 	}
-	if (nb == 0)
-	{
-		fprintf(stderr, "converto: aucun nombre a convertir\n");
-		return (1);
-	}
-	return (erreur);
+	return (0);
 }
