@@ -1,7 +1,6 @@
 #include <stdio.h>
 #include <string.h>
 
-#define GO 1073741824.0
 #define MAX_NOMBRE 1000000000000000.0
 
 typedef struct s_unite
@@ -16,10 +15,14 @@ static const t_unite	*trouver_unite(const char *option)
 {
 	static const t_unite	unites[] = {
 	{"-o", "o", 1.0},
-	{"-k", "Ko", 1024.0},
-	{"-m", "Mo", 1024.0 * 1024.0},
-	{"-g", "Go", GO},
-	{"-t", "To", GO * 1024.0},
+	{"-k", "Ko", 1000.0},
+	{"-m", "Mo", 1000000.0},
+	{"-g", "Go", 1000000000.0},
+	{"-t", "To", 1000000000000.0},
+	{"-ki", "Kio", 1024.0},
+	{"-mi", "Mio", 1048576.0},
+	{"-gi", "Gio", 1073741824.0},
+	{"-ti", "Tio", 1099511627776.0},
 	{NULL, NULL, 0.0}
 	};
 	int						i;
@@ -34,21 +37,20 @@ static const t_unite	*trouver_unite(const char *option)
 	return (NULL);
 }
 
-/* Unite de sortie : une seule lettre ("m" -> Mo) ; NULL sinon */
-static const t_unite	*unite_sortie(const char *lettre)
+/* Unite de sortie sans tiret ("m" ou "mi") ; NULL si inconnue */
+static const t_unite	*unite_sortie(const char *nom)
 {
-	char	option[3];
+	char	option[4];
 
-	if (strlen(lettre) != 1)
+	if (strlen(nom) < 1 || strlen(nom) > 2)
 		return (NULL);
 	option[0] = '-';
-	option[1] = lettre[0];
-	option[2] = '\0';
+	strcpy(option + 1, nom);
 	return (trouver_unite(option));
 }
 
-/* "-to LETTRE" : accepte seulement a la fin, et si le 1er argument est */
-/* une unite d'entree. *fin recule pour que main ne relise pas "-to LETTRE" */
+/* "-to UNITE" : accepte seulement a la fin de la commande */
+/* *fin recule pour que main ne relise pas "-to UNITE" */
 /* Renvoie 0 si tout va bien, 1 en cas d'erreur */
 static int	lire_sortie(char **argv, int *fin, const t_unite **sortie)
 {
@@ -61,20 +63,15 @@ static int	lire_sortie(char **argv, int *fin, const t_unite **sortie)
 		return (0);
 	if (i != *fin - 2)
 	{
-		fprintf(stderr, "converto: -to s'ecrit a la fin : -to LETTRE\n");
-		return (1);
-	}
-	if (trouver_unite(argv[1]) == NULL)
-	{
-		fprintf(stderr, "converto: avec -to, commencer par ");
-		fprintf(stderr, "-o, -k, -m, -g ou -t\n");
+		fprintf(stderr, "converto: -to s'ecrit a la fin : -to UNITE\n");
 		return (1);
 	}
 	*sortie = unite_sortie(argv[i + 1]);
 	if (*sortie == NULL)
 	{
-		fprintf(stderr, "converto: unite de sortie inconnue : '%s' ", argv[i + 1]);
-		fprintf(stderr, "(o, k, m, g ou t)\n");
+		fprintf(stderr, "converto: unite de sortie inconnue : '%s' ",
+			argv[i + 1]);
+		fprintf(stderr, "(o, k, m, g, t, ki, mi, gi ou ti)\n");
 		return (1);
 	}
 	*fin = i;
@@ -152,7 +149,7 @@ static int	convertir(const char *arg, const t_unite *entree,
 		return (1);
 	}
 	resultat = nombre * entree->facteur / sortie->facteur;
-	printf("%12s %-2s  ->  %.*f %s\n", arg, entree->nom,
+	printf("%12s %-3s  ->  %.*f %s\n", arg, entree->nom,
 		decimales(resultat), resultat, sortie->nom);
 	return (0);
 }
@@ -160,19 +157,17 @@ static int	convertir(const char *arg, const t_unite *entree,
 /* Affiche le mode d'emploi */
 static void	afficher_aide(void)
 {
-	printf("Usage : converto [-o|-k|-m|-g|-t] NOMBRE ... [-to LETTRE]\n");
-	printf("Convertit des tailles (1 Go = 1024 Mo), en Go par defaut.\n\n");
-	printf("  -o   les nombres suivants sont en octets\n");
-	printf("  -k   en Ko\n");
-	printf("  -m   en Mo (par defaut)\n");
-	printf("  -g   en Go\n");
-	printf("  -t   en To\n");
-	printf("  -to LETTRE   unite du resultat : o, k, m, g ou t\n");
-	printf("               a la fin, et la commande doit alors\n");
-	printf("               commencer par -o, -k, -m, -g ou -t\n");
+	printf("Usage : converto UNITE NOMBRE ... [-to SORTIE]\n");
+	printf("Convertit des tailles, en Go par defaut.\n\n");
+	printf("UNITE (obligatoire) des nombres qui suivent :\n");
+	printf("  -o                  octets\n");
+	printf("  -k  -m  -g  -t      Ko Mo Go To (base 1000)\n");
+	printf("  -ki -mi -gi -ti     Kio Mio Gio Tio (base 1024)\n\n");
+	printf("  -to SORTIE   unite du resultat, a la fin :\n");
+	printf("               o, k, m, g, t, ki, mi, gi ou ti\n");
 	printf("  -h, --help   affiche cette aide\n\n");
 	printf("Nombres : chiffres avec un point ou une virgule (1.5 ou 1,5)\n");
-	printf("Exemple : converto -g 20 -to m\n");
+	printf("Exemple : converto -o 265465218968 -to gi\n");
 }
 
 int	main(int argc, char **argv)
@@ -196,7 +191,7 @@ int	main(int argc, char **argv)
 	i = 1;
 	erreur = 0;
 	nb = 0;
-	unite = trouver_unite("-m");
+	unite = NULL;
 	while (i < fin)
 	{
 		if (strcmp(argv[i], "-h") == 0 || strcmp(argv[i], "--help") == 0)
@@ -208,6 +203,13 @@ int	main(int argc, char **argv)
 			unite = trouver_unite(argv[i]);
 		else
 		{
+			if (unite == NULL && argv[i][0] != '-')
+			{
+				fprintf(stderr, "converto: unite manquante avant '%s' ",
+					argv[i]);
+				fprintf(stderr, "(aide : converto -h)\n");
+				return (1);
+			}
 			nb++;
 			if (convertir(argv[i], unite, sortie) != 0)
 				erreur = 1;
