@@ -34,6 +34,53 @@ static const t_unite	*trouver_unite(const char *option)
 	return (NULL);
 }
 
+/* Unite de sortie : une seule lettre ("m" -> Mo) ; NULL sinon */
+static const t_unite	*unite_sortie(const char *lettre)
+{
+	char	option[3];
+
+	if (strlen(lettre) != 1)
+		return (NULL);
+	option[0] = '-';
+	option[1] = lettre[0];
+	option[2] = '\0';
+	return (trouver_unite(option));
+}
+
+/* "-to LETTRE" : accepte seulement a la fin, et si le 1er argument est */
+/* une unite d'entree. *fin recule pour que main ne relise pas "-to LETTRE" */
+/* Renvoie 0 si tout va bien, 1 en cas d'erreur */
+static int	lire_sortie(char **argv, int *fin, const t_unite **sortie)
+{
+	int	i;
+
+	i = 1;
+	while (i < *fin && strcmp(argv[i], "-to") != 0)
+		i++;
+	if (i == *fin)
+		return (0);
+	if (i != *fin - 2)
+	{
+		fprintf(stderr, "converto: -to s'ecrit a la fin : -to LETTRE\n");
+		return (1);
+	}
+	if (trouver_unite(argv[1]) == NULL)
+	{
+		fprintf(stderr, "converto: avec -to, commencer par ");
+		fprintf(stderr, "-o, -k, -m, -g ou -t\n");
+		return (1);
+	}
+	*sortie = unite_sortie(argv[i + 1]);
+	if (*sortie == NULL)
+	{
+		fprintf(stderr, "converto: unite de sortie inconnue : '%s' ", argv[i + 1]);
+		fprintf(stderr, "(o, k, m, g ou t)\n");
+		return (1);
+	}
+	*fin = i;
+	return (0);
+}
+
 /* Lit un nombre sans signe : chiffres avec au plus un '.' ou une ',' */
 /* Renvoie 0 si le texte est valide (le nombre est ecrit dans *nombre) */
 static int	lire_nombre(const char *s, double *nombre)
@@ -84,7 +131,8 @@ static int	decimales(double valeur)
 }
 
 /* Convertit un nombre ; renvoie 0 si tout va bien, 1 en cas d'erreur */
-static int	convertir(const char *arg, const t_unite *unite)
+static int	convertir(const char *arg, const t_unite *entree,
+		const t_unite *sortie)
 {
 	double	nombre;
 	double	resultat;
@@ -103,44 +151,53 @@ static int	convertir(const char *arg, const t_unite *unite)
 		fprintf(stderr, "(15 chiffres maximum)\n");
 		return (1);
 	}
-	resultat = nombre * unite->facteur / GO;
-	printf("%12s %-2s  ->  %.*f Go\n", arg, unite->nom,
-		decimales(resultat), resultat);
+	resultat = nombre * entree->facteur / sortie->facteur;
+	printf("%12s %-2s  ->  %.*f %s\n", arg, entree->nom,
+		decimales(resultat), resultat, sortie->nom);
 	return (0);
 }
 
 /* Affiche le mode d'emploi */
 static void	afficher_aide(void)
 {
-	printf("Usage : converto [-o|-k|-m|-g|-t] NOMBRE ...\n");
-	printf("Convertit des tailles en Go (1 Go = 1024 Mo).\n\n");
+	printf("Usage : converto [-o|-k|-m|-g|-t] NOMBRE ... [-to LETTRE]\n");
+	printf("Convertit des tailles (1 Go = 1024 Mo), en Go par defaut.\n\n");
 	printf("  -o   les nombres suivants sont en octets\n");
 	printf("  -k   en Ko\n");
 	printf("  -m   en Mo (par defaut)\n");
 	printf("  -g   en Go\n");
 	printf("  -t   en To\n");
+	printf("  -to LETTRE   unite du resultat : o, k, m, g ou t\n");
+	printf("               a la fin, et la commande doit alors\n");
+	printf("               commencer par -o, -k, -m, -g ou -t\n");
 	printf("  -h, --help   affiche cette aide\n\n");
 	printf("Nombres : chiffres avec un point ou une virgule (1.5 ou 1,5)\n");
-	printf("Exemple : converto 2048 \n	  converto -o 2472858645\n 	  converto -t 1 -m 2048 433017\n");
+	printf("Exemple : converto -g 20 -to m\n");
 }
 
 int	main(int argc, char **argv)
 {
 	int				i;
+	int				fin;
 	int				erreur;
 	int				nb;
 	const t_unite	*unite;
+	const t_unite	*sortie;
 
 	if (argc < 2)
 	{
 		fprintf(stderr, "Aide : converto -h\n");
 		return (1);
 	}
+	fin = argc;
+	sortie = trouver_unite("-g");
+	if (lire_sortie(argv, &fin, &sortie) != 0)
+		return (1);
 	i = 1;
 	erreur = 0;
 	nb = 0;
 	unite = trouver_unite("-m");
-	while (i < argc)
+	while (i < fin)
 	{
 		if (strcmp(argv[i], "-h") == 0 || strcmp(argv[i], "--help") == 0)
 		{
@@ -152,7 +209,7 @@ int	main(int argc, char **argv)
 		else
 		{
 			nb++;
-			if (convertir(argv[i], unite) != 0)
+			if (convertir(argv[i], unite, sortie) != 0)
 				erreur = 1;
 		}
 		i++;
